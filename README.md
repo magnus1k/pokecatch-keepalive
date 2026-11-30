@@ -34,9 +34,10 @@ localStorage.removeItem('pokecatch-bg-debug');
 
 The current version has been reported as passing functional testing for background-tab operation. No browser version or timed/quantitative results are claimed here. Chromium timer throttling may slow progress; browser freezing, tab discarding, and operating-system sleep cannot be prevented. The source patch depends on a specific fragment in the current game bundle and will fail open if that fragment changes.
 
-See [pokecatch-keepalive-greasyfork-description.md](pokecatch-keepalive-pokecatch-keepalive-greasyfork-description.md) for the bilingual listing text.
+See [pokecatch-keepalive-greasyfork-description.md](pokecatch-keepalive-greasyfork-description.md) for the bilingual listing text.
 
 ## License
 
 MIT. See [LICENSE](LICENSE).
+
 
