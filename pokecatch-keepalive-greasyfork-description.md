@@ -8,9 +8,9 @@ Keeps PokéCatch's normal game loop eligible to run while its tab is in the back
 
 ### How it works
 
-At `document-start`, the script intercepts the game's app-bundle insertion. It avoids the bundle preload, fetches the app bundle from the same PokéCatch origin, and replaces one exact `document.hidden` wait branch in the current game build before executing the bundle from a Blob URL. The DOM insertion hook is restored after the app bundle is intercepted. If the expected code is missing or has changed, the fetched bundle is executed unchanged.
+At `document-start`, the script intercepts the game's app-bundle insertion. It avoids the bundle preload, fetches the app bundle from the same PokéCatch origin, and replaces four exact background lifecycle fragments in the current game build: the hidden-page wait, hidden idle-save marker, stale-tick guard, and visibility-triggered offline catch-up. It then executes the bundle from a Blob URL and restores the DOM insertion hook. If any expected fragment is missing or has changed, the fetched bundle is executed unchanged.
 
-The script does not rewrite battle stats, experience multipliers, or drop probabilities. It does not accelerate timers, add gameplay/API requests, or send telemetry. The original game loop and its normal rules continue to run.
+The script does not rewrite battle stats, experience multipliers, or drop probabilities. It does not accelerate timers, add gameplay/API requests, or send telemetry. While the page remains open, it suppresses offline catch-up caused solely by changing tab visibility; the original `beforeunload` save path remains in place for page exits.
 
 ### Install and use
 
@@ -25,7 +25,9 @@ The user reports that the current version passed functional testing for backgrou
 
 ### Known limitations
 
-- Chromium may throttle background timers, so the game can progress more slowly while hidden.
+- Chromium may throttle background timers, so the game can progress more slowly while hidden. This script does not defeat timer throttling.
+- If the browser freezes the page, the loop cannot run during the freeze. The visibility-only offline catch-up is skipped when the page resumes; gameplay progress during a frozen interval may therefore be limited.
+- The original page-exit save path is preserved so a normal refresh or close can still be treated as offline time by the game. Abrupt browser termination may not dispatch page-exit events.
 - Browser page freezing/discarding and operating-system sleep cannot be prevented by a userscript.
 - The patch depends on an exact code fragment in the game's current app bundle. If the game updates that code, the script fails open and runs the bundle unchanged.
 - Browser or site policy may prevent Blob script execution. In that case, the game loader may retry the original bundle and the hidden-tab pause may remain active.
@@ -38,9 +40,9 @@ The user reports that the current version passed functional testing for backgrou
 
 ### 实现原理
 
-脚本在 `document-start` 阶段拦截游戏主包的插入流程，阻止该主包的预加载，从 PokéCatch 同源地址获取主包，在当前游戏版本的代码中替换唯一匹配的 `document.hidden` 等待分支，再通过 Blob URL 执行主包。拦截到主包后会立即恢复 DOM 插入钩子。如果目标代码不存在或已变化，脚本会原样执行获取到的主包。
+脚本在 `document-start` 阶段拦截游戏主包的插入流程，阻止该主包的预加载，从 PokéCatch 同源地址获取主包，并精确替换当前游戏版本中的四处后台生命周期代码：隐藏页等待、后台 idle 保存标记、过期 tick 保护，以及切回页面时触发的离线追赶。随后通过 Blob URL 执行主包，并立即恢复 DOM 插入钩子。如果任一目标代码不存在或已变化，脚本会原样执行获取到的主包。
 
-脚本不会改写战斗数值、经验倍率或掉落概率，不会加速计时器，不会额外发送游戏/API 请求，也不收集或发送遥测数据。游戏仍按原有主循环和规则运行。
+脚本不会改写战斗数值、经验倍率或掉落概率，不会加速计时器，不会额外发送游戏/API 请求，也不收集或发送遥测数据。页面保持打开时，脚本会跳过单纯由切换标签页触发的离线收益追赶；页面退出时仍保留游戏原有的 `beforeunload` 保存路径。
 
 ### 安装与使用
 
@@ -55,7 +57,9 @@ The user reports that the current version passed functional testing for backgrou
 
 ### 已知限制
 
-- Chromium 可能限制后台定时器，页面隐藏后游戏速度仍可能下降。
+- Chromium 可能限制后台定时器，页面隐藏后游戏速度仍可能下降；脚本不能解除浏览器限流。
+- 如果浏览器冻结页面，循环无法在冻结期间运行。页面恢复时会跳过仅由可见性变化触发的离线追赶，因此冻结期间实际推进可能有限。
+- 页面退出时保留原有保存路径，正常刷新或关闭仍可由游戏按离线时间处理；浏览器异常终止时不保证会触发页面退出事件。
 - 用户脚本无法阻止浏览器冻结/丢弃页面，也无法阻止操作系统休眠。
 - 脚本依赖游戏主包中的精确代码片段。游戏更新后若片段变化，脚本会放弃替换并原样运行主包。
 - 浏览器或网站策略可能阻止 Blob 脚本执行；此时游戏加载器可能改为重试原始主包，后台暂停逻辑可能仍然生效。

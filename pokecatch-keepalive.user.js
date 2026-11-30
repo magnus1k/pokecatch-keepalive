@@ -17,8 +17,28 @@
 
   const PREFIX = '[PokéCatch Background Loop]';
   const APP_BUNDLE_RE = /^https:\/\/pokecatch-online\.app\/bundle\/app\.[\w-]+\.js(?:[?#].*)?$/i;
-  const SLEEP_BRANCH = 'if(document.hidden){await new Promise(b=>document.addEventListener("visibilitychange",b,{once:!0})),await a.Cloud.ready(),await Q(0),await a.CatchUp?.ready(),t=Ge.time();continue}';
-  const REPLACEMENT = 'if(!1){await new Promise(b=>document.addEventListener("visibilitychange",b,{once:!0})),await a.Cloud.ready(),await Q(0),await a.CatchUp?.ready(),t=Ge.time();continue}';
+  const PATCHES = [
+    {
+      label: 'hidden-tab wait',
+      source: 'if(document.hidden){await new Promise(b=>document.addEventListener("visibilitychange",b,{once:!0})),await a.Cloud.ready(),await Q(0),await a.CatchUp?.ready(),t=Ge.time();continue}',
+      replacement: 'if(!1){await new Promise(b=>document.addEventListener("visibilitychange",b,{once:!0})),await a.Cloud.ready(),await Q(0),await a.CatchUp?.ready(),t=Ge.time();continue}'
+    },
+    {
+      label: 'hidden idle-save marker',
+      source: 'Ge.save(document.hidden?{idle:!0}:void 0)',
+      replacement: 'Ge.save(void 0)'
+    },
+    {
+      label: 'stale-tick loop guard',
+      source: 'if(Ge.time()-(Ge.S.lastTick??Ge.time())>Ko){await Mo(500),t=Ge.time();continue}',
+      replacement: 'if(Ge.time()-(Ge.S.lastTick??Ge.time())>Ko){t=Ge.time()}'
+    },
+    {
+      label: 'visibility-triggered catch-up',
+      source: 'document.addEventListener("visibilitychange",()=>{if(document.hidden){pe();return}Ke=!0,B=!1,qe(z.S.lastTick)})',
+      replacement: 'document.addEventListener("visibilitychange",()=>{if(document.hidden){!Ue&&!a.Update?.keepTick&&!B&&(z.S.lastTick=z.time()),z.save();return}Ke=!0,B=!1,ke=Date.now(),z.S.lastTick=z.time()})'
+    }
+  ];
 
   function debug(...args) {
     try {
@@ -66,12 +86,18 @@
       return;
     }
 
-    const hits = source.split(SLEEP_BRANCH).length - 1;
-    if (hits !== 1) {
-      debug(`Expected one known sleep branch, found ${hits}; loading the fetched bundle unchanged.`);
+    const patchHits = PATCHES.map(({ label, source: needle }) => ({
+      label,
+      hits: source.split(needle).length - 1
+    }));
+    const failedPatch = patchHits.find(({ hits }) => hits !== 1);
+    if (failedPatch) {
+      debug('Expected each known game branch exactly once; leaving the app bundle unchanged.', patchHits);
     } else {
-      source = source.replace(SLEEP_BRANCH, REPLACEMENT);
-      debug('Disabled the app bundle hidden-tab wait. Game rules and timers are unchanged.');
+      for (const patch of PATCHES) {
+        source = source.replace(patch.source, patch.replacement);
+      }
+      debug('Applied the background-loop patches. Timer cadence and game rules are unchanged.');
     }
 
     let blobUrl;
