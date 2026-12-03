@@ -1,10 +1,14 @@
 // ==UserScript==
-// @name         PokéCatch Keep Alive
-// @name:zh-CN   PokéCatch 后台挂机助手
+// @name         Poke'Catch Keep Alive
+// @name:zh-CN   Poke'Catch 后台挂机保持
+// @name:zh-TW   Poke'Catch 背景掛機維持
+// @name:ja      Poke'Catch バックグラウンド維持
 // @namespace    pokecatch-keepalive
-// @version      1.0.1
-// @description  A lightweight userscript that keeps PokéCatch running in background tabs.
-// @description:zh-CN 轻量级用户脚本，在后台标签页中尽可能保持 PokéCatch 运行。
+// @version      1.0.2
+// @description         Keep Poke'Catch running in background tabs.
+// @description:zh-CN   防止 Poke'Catch 在后台标签页进入休眠。
+// @description:zh-TW   防止 Poke'Catch 在背景分頁進入休眠。
+// @description:ja      バックグラウンドタブでのスリープを防止します。
 // @license      MIT
 // @updateURL    https://raw.githubusercontent.com/magnus1k/pokecatch-keepalive/main/pokecatch-keepalive.user.js
 // @downloadURL  https://raw.githubusercontent.com/magnus1k/pokecatch-keepalive/main/pokecatch-keepalive.user.js
