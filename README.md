@@ -15,8 +15,8 @@ The script does not modify battle stats, experience multipliers, drop probabilit
 ## Install
 
 1. Install Tampermonkey or another userscript manager that supports `@sandbox raw`.
-2. Open [`pokecatch-keepalive.user.js`](pokecatch-keepalive.user.js) and install it in the userscript manager.
-3. Reload PokéCatch at <https://pokecatch-online.app/>.
+2. Open the [raw userscript URL](https://raw.githubusercontent.com/magnus1k/pokecatch-keepalive/main/pokecatch-keepalive.user.js) and install it through the manager prompt. The script declares GitHub raw update and download URLs.
+3. Reload PokéCatch at <https://pokecatch-online.app/>. A script created by copying and pasting may need to be replaced with this URL based installation once to link its update source.
 
 The script has optional debug logging, off by default. To enable it in the game's developer console, run:
 

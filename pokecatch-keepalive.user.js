@@ -2,10 +2,12 @@
 // @name         PokéCatch Keep Alive
 // @name:zh-CN   PokéCatch 后台挂机助手
 // @namespace    pokecatch-keepalive
-// @version      1.0.0
+// @version      1.0.1
 // @description  A lightweight userscript that keeps PokéCatch running in background tabs.
 // @description:zh-CN 轻量级用户脚本，在后台标签页中尽可能保持 PokéCatch 运行。
 // @license      MIT
+// @updateURL    https://raw.githubusercontent.com/magnus1k/pokecatch-keepalive/main/pokecatch-keepalive.user.js
+// @downloadURL  https://raw.githubusercontent.com/magnus1k/pokecatch-keepalive/main/pokecatch-keepalive.user.js
 // @match        https://pokecatch-online.app/*
 // @run-at       document-start
 // @sandbox      raw
@@ -20,8 +22,8 @@
   const PATCHES = [
     {
       label: 'hidden-tab wait',
-      source: 'if(document.hidden){await new Promise(b=>document.addEventListener("visibilitychange",b,{once:!0})),await a.Cloud.ready(),await Q(0),await a.CatchUp?.ready(),t=Ge.time();continue}',
-      replacement: 'if(!1){await new Promise(b=>document.addEventListener("visibilitychange",b,{once:!0})),await a.Cloud.ready(),await Q(0),await a.CatchUp?.ready(),t=Ge.time();continue}'
+      source: 'if(document.hidden){await new Promise(b=>document.addEventListener("visibilitychange",b,{once:!0})),await a.Cloud.ready(),await Y(0),await a.CatchUp?.ready(),t=Ge.time();continue}',
+      replacement: 'if(!1){await new Promise(b=>document.addEventListener("visibilitychange",b,{once:!0})),await a.Cloud.ready(),await Y(0),await a.CatchUp?.ready(),t=Ge.time();continue}'
     },
     {
       label: 'hidden idle-save marker',
@@ -30,13 +32,13 @@
     },
     {
       label: 'stale-tick loop guard',
-      source: 'if(Ge.time()-(Ge.S.lastTick??Ge.time())>Ko){await Mo(500),t=Ge.time();continue}',
-      replacement: 'if(Ge.time()-(Ge.S.lastTick??Ge.time())>Ko){t=Ge.time()}'
+      source: 'if(Ge.time()-(Ge.S.lastTick??Ge.time())>Vo){await go(500),t=Ge.time();continue}',
+      replacement: 'if(Ge.time()-(Ge.S.lastTick??Ge.time())>Vo){t=Ge.time()}'
     },
     {
       label: 'visibility-triggered catch-up',
-      source: 'document.addEventListener("visibilitychange",()=>{if(document.hidden){pe();return}Ke=!0,B=!1,qe(z.S.lastTick)})',
-      replacement: 'document.addEventListener("visibilitychange",()=>{if(document.hidden){!Ue&&!a.Update?.keepTick&&!B&&(z.S.lastTick=z.time()),z.save();return}Ke=!0,B=!1,ke=Date.now(),z.S.lastTick=z.time()})'
+      source: 'document.addEventListener("visibilitychange",()=>{if(document.hidden){W();return}ve=!0,D=!1,ra(F.S.lastTick)})',
+      replacement: 'document.addEventListener("visibilitychange",()=>{if(document.hidden){!fe&&!a.Update?.keepTick&&!D&&(F.S.lastTick=F.time()),F.save();return}ve=!0,D=!1,T=Date.now(),F.S.lastTick=F.time()})'
     }
   ];
 
