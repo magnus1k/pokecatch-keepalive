@@ -4,7 +4,7 @@
 // @name:zh-TW   Poke'Catch 背景掛機維持
 // @name:ja      Poke'Catch バックグラウンド維持
 // @namespace    pokecatch-keepalive
-// @version      1.0.2
+// @version      1.0.4
 // @description         Keep Poke'Catch running in background tabs.
 // @description:zh-CN   防止 Poke'Catch 在后台标签页进入休眠。
 // @description:zh-TW   防止 Poke'Catch 在背景分頁進入休眠。
@@ -26,8 +26,8 @@
   const PATCHES = [
     {
       label: 'hidden-tab wait',
-      source: 'if(document.hidden){await new Promise(b=>document.addEventListener("visibilitychange",b,{once:!0})),await a.Cloud.ready(),await Y(0),await a.CatchUp?.ready(),t=Ge.time();continue}',
-      replacement: 'if(!1){await new Promise(b=>document.addEventListener("visibilitychange",b,{once:!0})),await a.Cloud.ready(),await Y(0),await a.CatchUp?.ready(),t=Ge.time();continue}'
+      source: /if\(document\.hidden\)\{await new Promise\(([\w$]+)=>document\.addEventListener\("visibilitychange",\1,\{once:!0\}\)\),await ([\w$]+)\.Cloud\.ready\(\),await [\w$]+\(0\),await \2\.CatchUp\?\.ready\(\),t=([\w$]+)\.time\(\);continue\}/g,
+      replacement: match => match.replace('if(document.hidden)', 'if(!1)')
     },
     {
       label: 'hidden idle-save marker',
@@ -36,8 +36,8 @@
     },
     {
       label: 'stale-tick loop guard',
-      source: 'if(Ge.time()-(Ge.S.lastTick??Ge.time())>Vo){await go(500),t=Ge.time();continue}',
-      replacement: 'if(Ge.time()-(Ge.S.lastTick??Ge.time())>Vo){t=Ge.time()}'
+      source: /if\(([\w$]+)\.time\(\)-\(\1\.S\.lastTick\?\?\1\.time\(\)\)>[\w$]+\)\{await [\w$]+\(500\),t=\1\.time\(\);continue\}/g,
+      replacement: (match, clock) => match.replace(/\{await [\w$]+\(500\),t=[\w$]+\.time\(\);continue\}/, `{t=${clock}.time()}`)
     },
     {
       label: 'visibility-triggered catch-up',
@@ -92,19 +92,24 @@
       return;
     }
 
-    const patchHits = PATCHES.map(({ label, source: needle }) => ({
+    const patchHits = PATCHES.map(({ label, source: pattern }) => ({
       label,
-      hits: source.split(needle).length - 1
+      hits: typeof pattern === 'string'
+        ? source.split(pattern).length - 1
+        : [...source.matchAll(pattern)].length
     }));
-    const failedPatch = patchHits.find(({ hits }) => hits !== 1);
-    if (failedPatch) {
-      debug('Expected each known game branch exactly once; leaving the app bundle unchanged.', patchHits);
-    } else {
-      for (const patch of PATCHES) {
+    for (const patch of PATCHES) {
+      const { hits } = patchHits.find(({ label }) => label === patch.label);
+      if (hits === 1) {
         source = source.replace(patch.source, patch.replacement);
+      } else {
+        debug('Skipping a background-loop patch because its anchor did not match exactly once.', {
+          label: patch.label,
+          hits
+        });
       }
-      debug('Applied the background-loop patches. Timer cadence and game rules are unchanged.');
     }
+    debug('Applied matching background-loop patches independently. Timer cadence and game rules are unchanged.', patchHits);
 
     let blobUrl;
     try {
