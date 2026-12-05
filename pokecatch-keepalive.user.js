@@ -4,7 +4,7 @@
 // @name:zh-TW   Poke'Catch 背景掛機維持
 // @name:ja      Poke'Catch バックグラウンド維持
 // @namespace    pokecatch-keepalive
-// @version      1.0.5
+// @version      1.1.0
 // @description         Keep Poke'Catch running in background tabs.
 // @description:zh-CN   防止 Poke'Catch 在后台标签页进入休眠。
 // @description:zh-TW   防止 Poke'Catch 在背景分頁進入休眠。
@@ -25,24 +25,12 @@
   const APP_BUNDLE_RE = /^https:\/\/pokecatch-online\.app\/bundle\/app\.[\w-]+\.js(?:[?#].*)?$/i;
   const PATCHES = [
     {
-      label: 'hidden-tab wait',
-      source: /if\(document\.hidden\)\{await new Promise\(([\w$]+)=>document\.addEventListener\("visibilitychange",\1,\{once:!0\}\)\),await ([\w$]+)\.Cloud\.ready\(\),await [\w$]+\(0\),await \2\.CatchUp\?\.ready\(\),t=([\w$]+)\.time\(\);continue\}/g,
-      replacement: match => match.replace('if(document.hidden)', 'if(!1)')
-    },
-    {
-      label: 'hidden idle-save marker',
-      source: /([\w$]+)\.save\(document\.hidden\?\{idle:!0\}:void 0\)/g,
-      replacement: (match, store) => match.replace(`document.hidden?{idle:!0}:void 0`, 'void 0')
-    },
-    {
       label: 'stale-tick loop guard',
-      source: /if\(([\w$]+)\.time\(\)-\(\1\.S\.lastTick\?\?\1\.time\(\)\)>[\w$]+\)\{await [\w$]+\(500\),t=\1\.time\(\);continue\}/g,
-      replacement: (match, clock) => match.replace(/\{await [\w$]+\(500\),t=[\w$]+\.time\(\);continue\}/, `{t=${clock}.time()}`)
-    },
-    {
-      label: 'visibility-triggered catch-up',
-      source: /document\.addEventListener\("visibilitychange",\(\)=>\{if\(document\.hidden\)\{[\w$]+\(\);return\}[\w$]+=!0,[\w$]+=!1,([\w$]+)\(([\w$]+)\.S\.lastTick\)\}\)/g,
-      replacement: (match, catchUp, state) => match.replace(`${catchUp}(${state}.S.lastTick)`, `${state}.S.lastTick=${state}.time()`)
+      source: /if\(([\w$]+)\.time\(\)-\(\1\.S\.lastTick\?\?\1\.time\(\)\)>[\w$]+\)\{await [\w$]+\(\d+\),([\w$]+)=\1\.time\(\);continue\}/g,
+      replacement: (match, clock, loopTime) => match.replace(
+        /\{await [\w$]+\(\d+\),[\w$]+=[\w$]+\.time\(\);continue\}/,
+        `{${loopTime}=${clock}.time()}`
+      )
     }
   ];
 
@@ -55,6 +43,64 @@
       // Storage can be unavailable; logging remains off.
     }
   }
+
+  function defineGetter(target, prop, value) {
+    try {
+      Object.defineProperty(target, prop, {
+        get: () => value,
+        configurable: true
+      });
+    } catch (error) {
+      debug(`Could not override ${prop}.`, error);
+    }
+  }
+
+  function installVisibilitySpoof() {
+    const docProto = Document.prototype;
+    defineGetter(docProto, 'hidden', false);
+    defineGetter(docProto, 'visibilityState', 'visible');
+    if ('webkitHidden' in docProto) defineGetter(docProto, 'webkitHidden', false);
+    if ('webkitVisibilityState' in docProto) defineGetter(docProto, 'webkitVisibilityState', 'visible');
+
+    if (document.hidden !== false) defineGetter(document, 'hidden', false);
+    if (document.visibilityState !== 'visible') defineGetter(document, 'visibilityState', 'visible');
+
+    for (const prop of ['onvisibilitychange', 'onwebkitvisibilitychange']) {
+      if (prop in docProto) {
+        try {
+          Object.defineProperty(docProto, prop, {
+            get: () => null,
+            set: () => {},
+            configurable: true
+          });
+        } catch (error) {
+          debug(`Could not override ${prop}.`, error);
+        }
+      }
+    }
+
+    const visibilityEvents = new Set(['visibilitychange', 'webkitvisibilitychange']);
+    const nativeAddEventListener = EventTarget.prototype.addEventListener;
+    const stopVisibility = event => {
+      event.stopImmediatePropagation();
+    };
+    for (const type of visibilityEvents) {
+      nativeAddEventListener.call(document, type, stopVisibility, true);
+      nativeAddEventListener.call(window, type, stopVisibility, true);
+    }
+
+    EventTarget.prototype.addEventListener = function addEventListenerWithVisibilityGuard(type, listener, options) {
+      if ((this === document || this === window) && visibilityEvents.has(type)) {
+        debug(`Suppressed ${type} listener registration.`);
+        return;
+      }
+      return nativeAddEventListener.call(this, type, listener, options);
+    };
+
+    debug('Page Visibility API spoof installed.');
+  }
+
+  installVisibilitySpoof();
 
   const nodeProto = Node.prototype;
   const nativeAppendChild = nodeProto.appendChild;
@@ -98,10 +144,12 @@
         ? source.split(pattern).length - 1
         : [...source.matchAll(pattern)].length
     }));
+    let applied = 0;
     for (const patch of PATCHES) {
       const { hits } = patchHits.find(({ label }) => label === patch.label);
       if (hits === 1) {
         source = source.replace(patch.source, patch.replacement);
+        applied += 1;
       } else {
         debug('Skipping a background-loop patch because its anchor did not match exactly once.', {
           label: patch.label,
@@ -109,7 +157,12 @@
         });
       }
     }
-    debug('Applied matching background-loop patches independently. Timer cadence and game rules are unchanged.', patchHits);
+    if (applied === 0) {
+      debug('No bundle patches applied; loading the original script.', patchHits);
+      appendScript(parent, script);
+      return;
+    }
+    debug('Applied matching background-loop patches. Timer cadence and game rules are unchanged.', patchHits);
 
     let blobUrl;
     try {
