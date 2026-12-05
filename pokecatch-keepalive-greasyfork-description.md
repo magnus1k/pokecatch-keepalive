@@ -8,7 +8,7 @@ Keeps PokéCatch's normal game loop eligible to run while its tab is in the back
 
 ### How it works
 
-At `document-start`, the script intercepts the game's app-bundle insertion. It avoids the bundle preload, fetches the app bundle from the same PokéCatch origin, and applies four guarded background lifecycle patches: the hidden-page wait, hidden idle-save marker, stale-tick guard, and visibility-triggered offline catch-up. Two patterns tolerate minifier renaming of local identifiers. Each patch is applied only when its anchor matches exactly once; a missing or ambiguous anchor skips only that patch, while other verified patches can still apply. It then executes the bundle from a Blob URL and restores the DOM insertion hook.
+At `document-start`, the script intercepts the game's app-bundle insertion. It avoids the bundle preload, fetches the app bundle from the same PokéCatch origin, and applies four guarded background lifecycle patches: the hidden-page wait, hidden idle-save marker, stale-tick guard, and visibility-triggered offline catch-up. The patterns tolerate minifier renaming of local identifiers while retaining the expected code structure. Each patch is applied only when its anchor matches exactly once; a missing or ambiguous anchor skips only that patch, while other verified patches can still apply. It then executes the bundle from a Blob URL and restores the DOM insertion hook.
 
 The script does not rewrite battle stats, experience multipliers, or drop probabilities. It does not accelerate timers, add gameplay/API requests, or send telemetry. While the page remains open, it suppresses offline catch-up caused solely by changing tab visibility; the original `beforeunload` save path remains in place for page exits.
 
@@ -40,7 +40,7 @@ The user reports that the current version passed functional testing for backgrou
 
 ### 实现原理
 
-脚本在 `document-start` 阶段拦截游戏主包的插入流程，阻止该主包的预加载，从 PokéCatch 同源地址获取主包，并应用四处经过校验的后台生命周期补丁：隐藏页等待、后台 idle 保存标记、过期 tick 保护，以及切回页面时触发的离线追赶。其中两处模式可容忍压缩器重命名局部变量。每项补丁仅在锚点恰好匹配一次时应用；某项缺失或匹配不唯一时只跳过该项，其他已验证的补丁仍可应用。随后通过 Blob URL 执行主包，并立即恢复 DOM 插入钩子。
+脚本在 `document-start` 阶段拦截游戏主包的插入流程，阻止该主包的预加载，从 PokéCatch 同源地址获取主包，并应用四处经过校验的后台生命周期补丁：隐藏页等待、后台 idle 保存标记、过期 tick 保护，以及切回页面时触发的离线追赶。匹配模式可容忍压缩器重命名局部变量，同时仍要求代码结构符合预期。每项补丁仅在锚点恰好匹配一次时应用；某项缺失或匹配不唯一时只跳过该项，其他已验证的补丁仍可应用。随后通过 Blob URL 执行主包，并立即恢复 DOM 插入钩子。
 
 脚本不会改写战斗数值、经验倍率或掉落概率，不会加速计时器，不会额外发送游戏/API 请求，也不收集或发送遥测数据。页面保持打开时，脚本会跳过单纯由切换标签页触发的离线收益追赶；页面退出时仍保留游戏原有的 `beforeunload` 保存路径。
 

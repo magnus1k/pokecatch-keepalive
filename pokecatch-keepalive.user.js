@@ -4,7 +4,7 @@
 // @name:zh-TW   Poke'Catch 背景掛機維持
 // @name:ja      Poke'Catch バックグラウンド維持
 // @namespace    pokecatch-keepalive
-// @version      1.0.4
+// @version      1.0.5
 // @description         Keep Poke'Catch running in background tabs.
 // @description:zh-CN   防止 Poke'Catch 在后台标签页进入休眠。
 // @description:zh-TW   防止 Poke'Catch 在背景分頁進入休眠。
@@ -31,8 +31,8 @@
     },
     {
       label: 'hidden idle-save marker',
-      source: 'Ge.save(document.hidden?{idle:!0}:void 0)',
-      replacement: 'Ge.save(void 0)'
+      source: /([\w$]+)\.save\(document\.hidden\?\{idle:!0\}:void 0\)/g,
+      replacement: (match, store) => match.replace(`document.hidden?{idle:!0}:void 0`, 'void 0')
     },
     {
       label: 'stale-tick loop guard',
@@ -41,8 +41,8 @@
     },
     {
       label: 'visibility-triggered catch-up',
-      source: 'document.addEventListener("visibilitychange",()=>{if(document.hidden){W();return}ve=!0,D=!1,ra(F.S.lastTick)})',
-      replacement: 'document.addEventListener("visibilitychange",()=>{if(document.hidden){!fe&&!a.Update?.keepTick&&!D&&(F.S.lastTick=F.time()),F.save();return}ve=!0,D=!1,T=Date.now(),F.S.lastTick=F.time()})'
+      source: /document\.addEventListener\("visibilitychange",\(\)=>\{if\(document\.hidden\)\{[\w$]+\(\);return\}[\w$]+=!0,[\w$]+=!1,([\w$]+)\(([\w$]+)\.S\.lastTick\)\}\)/g,
+      replacement: (match, catchUp, state) => match.replace(`${catchUp}(${state}.S.lastTick)`, `${state}.S.lastTick=${state}.time()`)
     }
   ];
 
