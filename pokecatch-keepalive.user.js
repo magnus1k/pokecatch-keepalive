@@ -4,7 +4,7 @@
 // @name:zh-TW   Poke'Catch 背景掛機維持
 // @name:ja      Poke'Catch バックグラウンド維持
 // @namespace    pokecatch-keepalive
-// @version      1.1.0
+// @version      1.1.1
 // @description         Keep Poke'Catch running in background tabs.
 // @description:zh-CN   防止 Poke'Catch 在后台标签页进入休眠。
 // @description:zh-TW   防止 Poke'Catch 在背景分頁進入休眠。
@@ -30,6 +30,14 @@
       replacement: (match, clock, loopTime) => match.replace(
         /\{await [\w$]+\(\d+\),[\w$]+=[\w$]+\.time\(\);continue\}/,
         `{${loopTime}=${clock}.time()}`
+      )
+    },
+    {
+      label: 'heartbeat catch-up',
+      source: /if\(([\w$]+)\|\|([\w$]+)\)\{\2=!1,([\w$]+)\(([\w$]+)\.S\.lastTick\);return\}/g,
+      replacement: (match, gap, flag, catchUp, state) => match.replace(
+        `${catchUp}(${state}.S.lastTick)`,
+        `${state}.S.lastTick=${state}.time()`
       )
     }
   ];
@@ -57,6 +65,16 @@
 
   function installVisibilitySpoof() {
     const docProto = Document.prototype;
+    const nativeHiddenGetter = Object.getOwnPropertyDescriptor(docProto, 'hidden')?.get
+      || Object.getOwnPropertyDescriptor(document, 'hidden')?.get;
+    const isActuallyHidden = () => {
+      try {
+        return nativeHiddenGetter ? Boolean(nativeHiddenGetter.call(document)) : false;
+      } catch (_) {
+        return false;
+      }
+    };
+
     defineGetter(docProto, 'hidden', false);
     defineGetter(docProto, 'visibilityState', 'visible');
     if ('webkitHidden' in docProto) defineGetter(docProto, 'webkitHidden', false);
@@ -97,7 +115,51 @@
       return nativeAddEventListener.call(this, type, listener, options);
     };
 
-    debug('Page Visibility API spoof installed.');
+    if (typeof window.requestAnimationFrame === 'function' && typeof window.cancelAnimationFrame === 'function') {
+      const nativeRAF = window.requestAnimationFrame.bind(window);
+      const nativeCAF = window.cancelAnimationFrame.bind(window);
+      const nativeSetTimeout = window.setTimeout.bind(window);
+      const nativeClearTimeout = window.clearTimeout.bind(window);
+      const pendingRafs = new Map();
+      let rafSeq = 1;
+
+      window.requestAnimationFrame = function requestAnimationFrameWithBgFallback(callback) {
+        if (typeof callback !== 'function') {
+          return nativeRAF(callback);
+        }
+        const id = rafSeq++;
+        if (isActuallyHidden()) {
+          const timerId = nativeSetTimeout(() => {
+            pendingRafs.delete(id);
+            callback(performance.now());
+          }, 250);
+          pendingRafs.set(id, { kind: 'timeout', handle: timerId });
+        } else {
+          const nativeId = nativeRAF(timestamp => {
+            pendingRafs.delete(id);
+            callback(timestamp);
+          });
+          pendingRafs.set(id, { kind: 'raf', handle: nativeId });
+        }
+        return id;
+      };
+
+      window.cancelAnimationFrame = function cancelAnimationFrameWithBgFallback(id) {
+        const entry = pendingRafs.get(id);
+        if (!entry) {
+          nativeCAF(id);
+          return;
+        }
+        pendingRafs.delete(id);
+        if (entry.kind === 'timeout') {
+          nativeClearTimeout(entry.handle);
+        } else {
+          nativeCAF(entry.handle);
+        }
+      };
+    }
+
+    debug('Page Visibility API spoof and background rAF fallback installed.');
   }
 
   installVisibilitySpoof();
